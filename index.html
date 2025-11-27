@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>8位數計算機</title>
+    <style>
+        /* 基本樣式 */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f4f4f4;
+            font-family: Arial, sans-serif;
+        }
+
+        .calculator {
+            border: 2px solid #333;
+            border-radius: 10px;
+            box-shadow: 5px 5px 15px rgba(0, 0, 0, 0.5);
+            width: 300px;
+            background-color: #222;
+            padding: 10px;
+        }
+
+        /* 顯示螢幕 */
+        #display {
+            width: 100%;
+            height: 60px;
+            background-color: #333;
+            color: #00ff00; /* 模擬舊式計算機顯示 */
+            border: none;
+            text-align: right;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            padding: 5px;
+            box-sizing: border-box;
+            border-radius: 5px;
+        }
+
+        /* 按鈕網格 */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 20px;
+            font-size: 1.5em;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        /* 數字按鈕 */
+        .btn-number {
+            background-color: #555;
+            color: white;
+        }
+
+        .btn-number:hover {
+            background-color: #666;
+        }
+
+        /* 運算符按鈕 */
+        .btn-operator {
+            background-color: #ff9900;
+            color: white;
+        }
+
+        .btn-operator:hover {
+            background-color: #cc7a00;
+        }
+
+        /* 特殊按鈕 */
+        .btn-clear {
+            background-color: #d9534f; /* 紅色 */
+            color: white;
+        }
+
+        .btn-clear:hover {
+            background-color: #c9302c;
+        }
+
+        .btn-equals {
+            background-color: #5cb85c; /* 綠色 */
+            color: white;
+            grid-column: span 2; /* 讓等於按鈕佔兩格寬度 */
+        }
+
+        .btn-equals:hover {
+            background-color: #4cae4c;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <input type="text" id="display" readonly value="0">
+        
+        <div class="keypad">
+            <!-- 第一行 -->
+            <button class="btn btn-clear" onclick="clearCalculator()">C</button>
+            <button class="btn btn-operator" onclick="handleOperator('/')">/</button>
+            <button class="btn btn-operator" onclick="handleOperator('*')">*</button>
+            <button class="btn btn-operator" onclick="handleOperator('-')">-</button>
+
+            <!-- 第二行 -->
+            <button class="btn btn-number" onclick="inputDigit('7')">7</button>
+            <button class="btn btn-number" onclick="inputDigit('8')">8</button>
+            <button class="btn btn-number" onclick="inputDigit('9')">9</button>
+            <button class="btn btn-operator" onclick="handleOperator('+')">+</button>
+
+            <!-- 第三行 -->
+            <button class="btn btn-number" onclick="inputDigit('4')">4</button>
+            <button class="btn btn-number" onclick="inputDigit('5')">5</button>
+            <button class="btn btn-number" onclick="inputDigit('6')">6</button>
+
+            <!-- 第四行 (+= 跨兩格) -->
+            <button class="btn btn-number" onclick="inputDigit('1')">1</button>
+            <button class="btn btn-number" onclick="inputDigit('2')">2</button>
+            <button class="btn btn-number" onclick="inputDigit('3')">3</button>
+            
+            <!-- 等於按鈕 -->
+            <button class="btn btn-equals" onclick="handleOperator('=')">=</button>
+
+            <!-- 第五行 (0 跨兩格) -->
+            <button class="btn btn-number" onclick="inputDigit('0')">0</button>
+            <button class="btn btn-number" onclick="inputDecimal('.')">.</button>
+            
+        </div>
+    </div>
+
+    <script>
+        // 計算機狀態變數
+        const display = document.getElementById('display');
+        let displayValue = '0';
+        let firstOperand = null;
+        let operator = null;
+        let waitingForSecondOperand = false;
+        const MAX_DISPLAY_DIGITS = 8;
+
+        /**
+         * 更新顯示螢幕，並確保不超過8位數。
+         * @param {string} value 要顯示的值
+         */
+        function updateDisplay() {
+            let value = displayValue;
+
+            // 處理結果精度（如果結果超過8位，進行科學記號或截斷）
+            if (value.includes('e')) {
+                // 如果已經是科學記號，直接顯示
+            } else if (value.length > MAX_DISPLAY_DIGITS && !value.includes('.')) {
+                // 如果是超過8位的整數，顯示錯誤或使用科學記號
+                value = parseFloat(value).toPrecision(MAX_DISPLAY_DIGITS);
+            } else if (value.includes('.') && value.replace('.', '').length > MAX_DISPLAY_DIGITS) {
+                 // 如果包含小數點，且有效位數超過8位
+                 // 這裡我們只截斷顯示長度
+                 value = value.substring(0, MAX_DISPLAY_DIGITS + 1);
+            }
+            
+            display.value = value;
+        }
+
+        /**
+         * 處理數字輸入
+         * @param {string} digit - 輸入的數字
+         */
+        function inputDigit(digit) {
+            if (waitingForSecondOperand === true) {
+                displayValue = digit;
+                waitingForSecondOperand = false;
+            } else {
+                // 限制輸入位數（不計小數點）
+                if (displayValue.replace('.', '').length >= MAX_DISPLAY_DIGITS && displayValue !== '0') {
+                    return;
+                }
+
+                displayValue = displayValue === '0' ? digit : displayValue + digit;
+            }
+            updateDisplay();
+        }
+
+        /**
+         * 處理小數點輸入
+         * @param {string} dot - 小數點符號
+         */
+        function inputDecimal(dot) {
+            if (waitingForSecondOperand === true) {
+                displayValue = '0.';
+                waitingForSecondOperand = false;
+                updateDisplay();
+                return;
+            }
+
+            // 確保只有一個小數點
+            if (!displayValue.includes(dot)) {
+                displayValue += dot;
+            }
+            updateDisplay();
+        }
+
+        /**
+         * 重設計算機狀態
+         */
+        function clearCalculator() {
+            displayValue = '0';
+            firstOperand = null;
+            operator = null;
+            waitingForSecondOperand = false;
+            updateDisplay();
+        }
+
+        /**
+         * 執行運算
+         * @param {number} first - 第一個操作數
+         * @param {number} second - 第二個操作數
+         * @param {string} op - 運算符
+         */
+        function performCalculation(first, second, op) {
+            switch (op) {
+                case '+': return first + second;
+                case '-': return first - second;
+                case '*': return first * second;
+                case '/': 
+                    if (second === 0) {
+                        return 'Error'; // 避免除以零
+                    }
+                    return first / second;
+                default: return second;
+            }
+        }
+
+        /**
+         * 處理運算符和等於號
+         * @param {string} nextOperator - 下一個運算符 (或 '=')
+         */
+        function handleOperator(nextOperator) {
+            const inputValue = parseFloat(displayValue);
+
+            if (nextOperator === '=' && firstOperand === null) {
+                return; // 如果還沒有第一個操作數，忽略等於號
+            }
+
+            if (firstOperand === null && !isNaN(inputValue)) {
+                firstOperand = inputValue;
+            } else if (operator) {
+                const result = performCalculation(firstOperand, inputValue, operator);
+                
+                if (result === 'Error') {
+                    displayValue = 'Error';
+                    firstOperand = null;
+                    operator = null;
+                    waitingForSecondOperand = false;
+                    updateDisplay();
+                    return;
+                }
+
+                // 確保結果顯示在 8 位數精度內
+                let resultString = String(result);
+                
+                if (resultString.length > MAX_DISPLAY_DIGITS) {
+                     // 避免過長的浮點數，使用 toPrecision 確保有效位數是 8
+                    let precisionResult = parseFloat(result).toPrecision(MAX_DISPLAY_DIGITS);
+                    
+                    if (precisionResult.includes('e') || precisionResult.length > MAX_DISPLAY_DIGITS + 1) {
+                         // 如果科學記號或仍過長，取科學記號
+                        resultString = precisionResult;
+                    } else {
+                        // 否則，取數字本身
+                        resultString = String(parseFloat(precisionResult));
+                    }
+                }
+                
+                displayValue = resultString;
+                firstOperand = parseFloat(resultString);
+            }
+
+            waitingForSecondOperand = true;
+            operator = nextOperator === '=' ? null : nextOperator;
+            updateDisplay();
+        }
+
+        // 啟動時初始化顯示
+        updateDisplay();
+    </script>
+
+</body>
+</html>
